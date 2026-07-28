@@ -6,3 +6,4 @@ dist/
 *.log
 .DS_Store
 *.swp
+.claude/scheduled_tasks.lock

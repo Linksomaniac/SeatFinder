@@ -49,22 +49,3 @@ export async function sendSeatAlertEmail(sub: Subscription, matched: Seat[]): Pr
       `<p><a href="${unsubscribeUrl(sub.unsubscribe_token)}">Unsubscribe</a></p>`,
   });
 }
-
-export async function sendConfirmationEmail(sub: Subscription): Promise<void> {
-  ensureInit();
-  const movie = sub.movie_title ?? 'your movie';
-  const theatre = sub.theatre_name ?? 'your theatre';
-  await sgMail.send({
-    to: sub.email,
-    from: fromEmail(),
-    subject: `We're watching your AMC seat`,
-    text:
-      `We'll email you the moment your seat criteria is met for ${movie} at ${theatre} ` +
-      `(${sub.showtime_label ?? 'your showtime'}). We check every ~10 minutes.\n\n` +
-      `Unsubscribe anytime: ${unsubscribeUrl(sub.unsubscribe_token)}`,
-    html:
-      `<p>We'll email you the moment your seat criteria is met for <strong>${movie}</strong> at ${theatre} ` +
-      `(${sub.showtime_label ?? 'your showtime'}). We check every ~10 minutes.</p>` +
-      `<p><a href="${unsubscribeUrl(sub.unsubscribe_token)}">Unsubscribe anytime</a></p>`,
-  });
-}

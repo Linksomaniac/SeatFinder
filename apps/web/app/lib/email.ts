@@ -25,11 +25,11 @@ export async function sendConfirmationEmail(params: {
     subject: "We're watching your AMC seat",
     text:
       `We'll email you the moment your seat criteria is met for this showtime: ${seatMapUrl}\n\n` +
-      `We check roughly every 10 minutes.\n\n` +
+      `We check roughly every 90 seconds.\n\n` +
       `Unsubscribe anytime: ${unsubscribeUrl(params.unsubscribeToken)}`,
     html:
       `<p>We'll email you the moment your seat criteria is met for <a href="${seatMapUrl}">this showtime</a>.</p>` +
-      `<p>We check roughly every 10 minutes.</p>` +
+      `<p>We check roughly every 90 seconds.</p>` +
       `<p><a href="${unsubscribeUrl(params.unsubscribeToken)}">Unsubscribe anytime</a></p>`,
   });
 }

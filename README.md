@@ -3,22 +3,24 @@
 Watches an AMC showtime's seat map and emails and/or texts you the moment your seat
 criteria is met — any seat, a specific seat (e.g. `F12`), or any seat of a given
 type (e.g. "recliner"). Runs on: Vercel (web app) + Supabase (database) + Fly.io
-(the poller, polling roughly every minute) + SendGrid (email, free) + Twilio (SMS,
-~$1/mo number + ~$0.0079/text).
+(the poller, polling roughly every 90 seconds) + SendGrid (email, free) + Twilio
+(SMS, ~$1/mo number + ~$0.0079/text).
 
 ## How it works
 
 - `apps/web` — the public signup page. A visitor pastes the AMC seat-picker URL for
   the exact showtime they care about, picks their criteria, enters their email, and
   optionally opts into text alerts with a phone number.
-- `poller` — a script that loops roughly every minute (as a container on Fly.io —
-  see [`poller/Dockerfile`](poller/Dockerfile)), loads the live AMC seat map for
+- `poller` — a script that loops roughly every 90 seconds (as a container on Fly.io
+  — see [`poller/Dockerfile`](poller/Dockerfile)), loads the live AMC seat map for
   every showtime someone is watching, and emails/texts anyone whose criteria just
   became true, per their chosen channel(s). It then stops watching that subscription
   (one alert per signup — seats move fast, so re-checking is on the user). GitHub
   Actions can't poll faster than every 5 minutes (a platform-level floor on their
   scheduler), which is why the poller moved to Fly.io; `.github/workflows/poll.yml`
-  is kept around as a manual-trigger-only fallback.
+  is kept around as a manual-trigger-only fallback. Note: even 90s triggered AMC
+  rate-limiting/blocking in testing after sustained use — see the risk section below
+  before assuming this cadence is stable long-term.
 - `supabase/schema.sql` — the one Postgres table (`subscriptions`) both the web app
   and the poller read/write.
 
@@ -81,11 +83,12 @@ rather than silently dropping the alert).
 (Twilio credentials aren't needed here — the web app only ever sends the email
 confirmation; the poller is what actually sends SMS alerts.)
 
-### 5. Fly.io (the poller, ~1-minute polling)
+### 5. Fly.io (the poller, ~90s polling)
 
 1. Install `flyctl` and create an account at [fly.io](https://fly.io) (requires a
    card on file even for the smallest machine, though a tiny always-on
-   `shared-cpu-1x`/512MB machine is typically a few dollars a month or less).
+   `shared-cpu-1x`/1GB machine is typically a few dollars a month or less — 1GB,
+   not 512MB, because Chromium needs the headroom).
 2. From the **repo root** (not `poller/`), run `fly launch`. It'll detect
    [`poller/Dockerfile`](poller/Dockerfile) and [`fly.toml`](fly.toml) — let it
    regenerate/adjust `fly.toml` as needed rather than trusting the checked-in one
@@ -106,8 +109,8 @@ confirmation; the poller is what actually sends SMS alerts.)
      TWILIO_FROM_NUMBER=...
    ```
 4. `fly deploy`, then `fly logs` to confirm you see `SeatFinder poller starting`
-   and repeating `poll start` / `poll finished` lines roughly every minute (a run
-   that takes longer than 60s just pushes the next one back rather than
+   and repeating `poll start` / `poll finished` lines roughly every 90 seconds (a
+   run that takes longer than that just pushes the next one back rather than
    overlapping — see [`poller/docker-entrypoint.sh`](poller/docker-entrypoint.sh)).
    Also check `fly status` to confirm the machine shows as running, not stopped.
 
@@ -130,17 +133,29 @@ npm run poll -w poller   # runs one poll cycle against real subscriptions
 npm run smoke -w poller -- <showtime_id>   # scrape a single showtime, no DB/email needed
 ```
 
-## The one real technical risk
+## The one real technical risk (confirmed in practice, not just theoretical)
 
 AMC's seat picker is a page built for human buyers, not an API for third parties —
 there's no official way to read live per-seat availability (AMC's real Seating API
 is gated behind a restricted, contractual ecommerce tier). The poller works by
 loading the same page a buyer sees and reading the rendered seat map, and cloud
 providers' IP ranges (GitHub Actions, Fly.io, any VPS) are sometimes fingerprinted/
-blocked by anti-bot systems. Polling every ~1 minute instead of every 10 also means
-10x the request volume hitting AMC's site, which raises that risk further. If
-blocking starts happening (the poller logs `scrape looked blocked/failed` for a
-showtime and skips it that round), the practical levers are: slow the polling
-interval back down (edit the `sleep 60` in
-[`poller/docker-entrypoint.sh`](poller/docker-entrypoint.sh)), or move the poller
-to an even less-flagged IP (e.g. your own residential connection).
+blocked by anti-bot systems.
+
+This isn't hypothetical: during initial testing at a 60-second polling interval,
+after roughly 25 minutes of sustained requests the Fly Machine's IP went from
+scraping reliably to a **100% failure rate** — every showtime, every attempt,
+consistently timing out — while the same URLs kept loading fine (in ~13s) from an
+unrelated residential connection at the same time. That's the signature of the
+source IP getting rate-limited or blocked, not a coincidence or a slow page.
+Backed off to a 90-second interval afterward, but that's a 33% reduction in
+request volume, not a guarantee it avoids the same outcome — it just hasn't been
+running long enough yet to know.
+
+If the poller logs `scrape looked blocked/failed` for a showtime and skips it that
+round, and it's persistent (not a one-off), the practical levers, roughly in order
+of how much they help: slow the polling interval down further (edit `sleep 90` in
+[`poller/docker-entrypoint.sh`](poller/docker-entrypoint.sh) — a bigger jump, like
+3-5 minutes, matters more than a small one), let it sit idle for a while to see if
+the block/throttle is time-based and expires, or move the poller to a less-flagged
+IP entirely (e.g. your own residential connection instead of any cloud provider).

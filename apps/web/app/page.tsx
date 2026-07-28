@@ -27,7 +27,7 @@ export default function Home() {
             <span className="font-semibold text-neutral-100">2.</span> Copy that page&apos;s URL and paste it below.
           </li>
           <li>
-            <span className="font-semibold text-neutral-100">3.</span> We check the seat map every ~10 minutes and
+            <span className="font-semibold text-neutral-100">3.</span> We check the seat map every ~90 seconds and
             email or text you the moment your criteria is met.
           </li>
         </ol>
