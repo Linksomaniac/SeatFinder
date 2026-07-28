@@ -1,4 +1,8 @@
-FROM mcr.microsoft.com/playwright:v1.48.0-jammy
+# Keep this tag in exact lockstep with the "playwright" version pinned in
+# poller/package.json — Playwright requires the npm package and the
+# pre-installed browser binaries to match exactly, and refuses to launch
+# otherwise (with a helpful error naming the exact tag it wants).
+FROM mcr.microsoft.com/playwright:v1.62.0-jammy
 
 # @supabase/supabase-js needs native WebSocket support, which requires
 # Node 22+ — the Playwright base image ships an older Node, so upgrade it
