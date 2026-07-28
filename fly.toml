@@ -1,13 +1,22 @@
-# Starting point only — run `fly launch` from the repo root and let it
-# regenerate/adjust this file interactively rather than trusting it blindly.
-# This is a pure background worker (no HTTP port), so decline any prompt
-# about setting up a web service, health checks, or a database.
-app = "seatfinder-poller"
-primary_region = "iad"
+# fly.toml app configuration file generated for seatfinder on 2026-07-28T19:35:53Z
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
+
+app = 'seatfinder'
+primary_region = 'ams'
 
 [build]
-  dockerfile = "poller/Dockerfile"
+  dockerfile = 'poller/Dockerfile'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
