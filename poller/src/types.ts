@@ -8,6 +8,9 @@ export type SubscriptionStatus = 'active' | 'notified' | 'cancelled';
 export interface Subscription {
   id: string;
   email: string;
+  phone: string | null;
+  notify_email: boolean;
+  notify_sms: boolean;
   showtime_id: string;
   theatre_name: string | null;
   movie_title: string | null;

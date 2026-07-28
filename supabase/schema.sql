@@ -29,3 +29,17 @@ create index if not exists subscriptions_unsubscribe_token_idx
 -- service-role key from server-side API routes, never from the browser
 -- directly, so we lock the table down entirely to anon/authenticated roles.
 alter table subscriptions enable row level security;
+
+-- SMS support: phone number (E.164, e.g. +15551234567) plus per-subscriber
+-- channel choice. Safe to re-run against an already-created table.
+alter table subscriptions add column if not exists phone text;
+alter table subscriptions add column if not exists notify_email boolean not null default true;
+alter table subscriptions add column if not exists notify_sms boolean not null default false;
+
+alter table subscriptions drop constraint if exists subscriptions_at_least_one_channel;
+alter table subscriptions add constraint subscriptions_at_least_one_channel
+  check (notify_email or notify_sms);
+
+alter table subscriptions drop constraint if exists subscriptions_sms_requires_phone;
+alter table subscriptions add constraint subscriptions_sms_requires_phone
+  check (not notify_sms or phone is not null);

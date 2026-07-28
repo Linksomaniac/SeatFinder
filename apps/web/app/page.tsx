@@ -6,8 +6,8 @@ export default function Home() {
       <div className="mx-auto max-w-xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight">SeatFinder</h1>
         <p className="mt-2 text-neutral-400">
-          Get an email the instant a seat opens up for an AMC showtime — a specific seat, a specific seat type
-          (like recliners), or just any seat at all.
+          Get an email or text the instant a seat opens up for an AMC showtime — a specific seat, a specific seat
+          type (like recliners), or just any seat at all.
         </p>
 
         <ol className="mt-8 space-y-3 text-sm text-neutral-300">
@@ -28,7 +28,7 @@ export default function Home() {
           </li>
           <li>
             <span className="font-semibold text-neutral-100">3.</span> We check the seat map every ~10 minutes and
-            email you the moment your criteria is met.
+            email or text you the moment your criteria is met.
           </li>
         </ol>
 
@@ -37,8 +37,9 @@ export default function Home() {
         </div>
 
         <p className="mt-8 text-xs text-neutral-500">
-          We only store your email, the showtime URL, and your seat criteria — nothing else. Every email includes
-          an unsubscribe link. Seats move fast once released, so treat the alert as a heads-up, not a guarantee.
+          We only store your email, phone number (if you opt into texts), the showtime URL, and your seat criteria —
+          nothing else. Every email includes an unsubscribe link, and replying STOP to any text opts you out too.
+          Seats move fast once released, so treat the alert as a heads-up, not a guarantee.
         </p>
       </div>
     </main>

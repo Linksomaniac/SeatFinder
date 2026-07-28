@@ -4,6 +4,7 @@ import { getSupabase } from './supabase.js';
 import { scrapeShowtime } from './scrape.js';
 import { matchSeats } from './match.js';
 import { sendSeatAlertEmail } from './email.js';
+import { sendSeatAlertSms } from './sms.js';
 import type { Subscription } from './types.js';
 
 async function main() {
@@ -43,24 +44,43 @@ async function main() {
 
         if (matched.length > 0) {
           console.log(`Match! sub=${sub.id} showtime=${showtimeId} seats=${matched.map((s) => s.label).join(',')}`);
-          try {
-            await sendSeatAlertEmail(
-              { ...sub, movie_title: sub.movie_title ?? snapshot.movieTitle, theatre_name: sub.theatre_name ?? snapshot.theatreName, showtime_label: sub.showtime_label ?? snapshot.showtimeLabel },
-              matched
-            );
+          const enriched: Subscription = {
+            ...sub,
+            movie_title: sub.movie_title ?? snapshot.movieTitle,
+            theatre_name: sub.theatre_name ?? snapshot.theatreName,
+            showtime_label: sub.showtime_label ?? snapshot.showtimeLabel,
+          };
+
+          let notifiedSomehow = false;
+          if (sub.notify_email) {
+            try {
+              await sendSeatAlertEmail(enriched, matched);
+              notifiedSomehow = true;
+            } catch (emailErr) {
+              console.error(`Failed to email sub=${sub.id}:`, (emailErr as Error).message);
+            }
+          }
+          if (sub.notify_sms) {
+            try {
+              await sendSeatAlertSms(enriched, matched);
+              notifiedSomehow = true;
+            } catch (smsErr) {
+              console.error(`Failed to text sub=${sub.id}:`, (smsErr as Error).message);
+            }
+          }
+
+          if (notifiedSomehow) {
             await supabase
               .from('subscriptions')
               .update({
                 status: 'notified',
                 last_checked_at: nowIso,
                 last_seat_snapshot: snapshot.seats,
-                movie_title: sub.movie_title ?? snapshot.movieTitle,
-                theatre_name: sub.theatre_name ?? snapshot.theatreName,
-                showtime_label: sub.showtime_label ?? snapshot.showtimeLabel,
+                movie_title: enriched.movie_title,
+                theatre_name: enriched.theatre_name,
+                showtime_label: enriched.showtime_label,
               })
               .eq('id', sub.id);
-          } catch (emailErr) {
-            console.error(`Failed to email sub=${sub.id}:`, (emailErr as Error).message);
           }
         } else {
           await supabase

@@ -7,6 +7,9 @@ type CriteriaType = "any" | "seat" | "seat_type";
 export default function SignupForm() {
   const [amcUrl, setAmcUrl] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [notifyEmail, setNotifyEmail] = useState(true);
+  const [notifySms, setNotifySms] = useState(false);
   const [criteriaType, setCriteriaType] = useState<CriteriaType>("any");
   const [seatLabel, setSeatLabel] = useState("");
   const [seatTypeValue, setSeatTypeValue] = useState("");
@@ -17,6 +20,12 @@ export default function SignupForm() {
     e.preventDefault();
     setStatus("submitting");
     setErrorMessage("");
+
+    if (!notifyEmail && !notifySms) {
+      setErrorMessage("Pick at least one notification method.");
+      setStatus("error");
+      return;
+    }
 
     const criteria =
       criteriaType === "any"
@@ -29,7 +38,14 @@ export default function SignupForm() {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, amcUrl, criteria }),
+        body: JSON.stringify({
+          email,
+          amcUrl,
+          criteria,
+          notifyEmail,
+          notifySms,
+          phone: notifySms ? phone : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -49,7 +65,8 @@ export default function SignupForm() {
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-6 text-center">
         <p className="font-medium">You&apos;re all set.</p>
         <p className="mt-1 text-sm text-neutral-400">
-          We&apos;ll email <span className="text-neutral-200">{email}</span> the moment your seat opens up. Check
+          We&apos;ll {notifyEmail && notifySms ? "email and text" : notifySms ? "text" : "email"}{" "}
+          <span className="text-neutral-200">{notifySms ? phone : email}</span> the moment your seat opens up. Check
           your inbox for a confirmation.
         </p>
       </div>
@@ -143,7 +160,32 @@ export default function SignupForm() {
           onChange={(e) => setEmail(e.target.value)}
           className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
         />
+        <p className="mt-1 text-xs text-neutral-500">Always required, even if you only want text alerts below.</p>
       </div>
+
+      <fieldset>
+        <legend className="block text-sm font-medium">Notify me via</legend>
+        <div className="mt-2 space-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} />
+            Email
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} />
+            Text message
+          </label>
+          {notifySms && (
+            <input
+              type="tel"
+              required
+              placeholder="(555) 123-4567"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="ml-6 w-48 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm outline-none focus:border-blue-500"
+            />
+          )}
+        </div>
+      </fieldset>
 
       {status === "error" && <p className="text-sm text-red-400">{errorMessage}</p>}
 
