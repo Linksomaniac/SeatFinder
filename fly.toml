@@ -1,9 +1,11 @@
-# Starting point only — run `fly launch` from the repo root and let it
-# regenerate/adjust this file interactively rather than trusting it blindly.
-# This is a pure background worker (no HTTP port), so decline any prompt
-# about setting up a web service, health checks, or a database.
-app = "seatfinder-poller"
-primary_region = "iad"
+# Pure background worker — no HTTP port, so deliberately no [http_service]
+# block. `fly launch` adds one by default (assuming a web app), which causes
+# two problems: fly-proxy times out trying to health-check a port we never
+# listen on, and `auto_stop_machines`/`min_machines_running` can stop this
+# machine entirely since it never sees HTTP traffic to keep it "warm." If you
+# re-run `fly launch` and it regenerates an [http_service] block, delete it.
+app = "seatfinder"
+primary_region = "ams"
 
 [build]
   dockerfile = "poller/Dockerfile"
