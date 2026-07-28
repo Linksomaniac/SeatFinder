@@ -1,0 +1,12 @@
+{
+  "name": "seatfinder",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "poller"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "poll": "npm run start -w poller"
+  }
+}
