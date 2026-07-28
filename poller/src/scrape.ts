@@ -46,7 +46,11 @@ export async function scrapeShowtime(showtimeId: string, browser?: Browser): Pro
   };
 
   try {
-    await page.goto(seatUrl(showtimeId), { waitUntil: 'domcontentloaded', timeout: 45000 });
+    // 90s, not 45s: production logs showed occasional page.goto timeouts from
+    // Fly's network path to AMC's CDN that never happened locally (13s loads),
+    // suggesting network variance rather than a hard block — give it more room
+    // before giving up on a showtime for this round.
+    await page.goto(seatUrl(showtimeId), { waitUntil: 'domcontentloaded', timeout: 90000 });
 
     // The seat map is a client-rendered SVG+input overlay that hydrates a few seconds after
     // domcontentloaded; waitForSelector on it is flaky (element attaches before its attributes
