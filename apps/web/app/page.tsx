@@ -1,3 +1,4 @@
+import Link from "next/link";
 import SignupForm from "@/app/components/SignupForm";
 
 export default function Home() {
@@ -40,6 +41,16 @@ export default function Home() {
           We only store your email, phone number (if you opt into texts), the showtime URL, and your seat criteria —
           nothing else. Every email includes an unsubscribe link, and replying STOP to any text opts you out too.
           Seats move fast once released, so treat the alert as a heads-up, not a guarantee.
+        </p>
+
+        <p className="mt-4 text-xs text-neutral-600">
+          <Link href="/privacy" className="underline underline-offset-4">
+            Privacy Policy
+          </Link>{" "}
+          &middot;{" "}
+          <Link href="/terms" className="underline underline-offset-4">
+            Terms and Conditions
+          </Link>
         </p>
       </div>
     </main>
