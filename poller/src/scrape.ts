@@ -4,6 +4,12 @@ import type { Seat, ShowtimeSnapshot } from './types.js';
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 
+// Docker/Firecracker containers give /dev/shm a tiny default (often 64MB),
+// which is nowhere near enough for Chromium's shared memory needs and causes
+// "Target crashed" on page creation. --disable-dev-shm-usage makes it fall
+// back to disk (/tmp) instead. Safe to use everywhere, not just in containers.
+export const CHROMIUM_LAUNCH_ARGS = ['--disable-dev-shm-usage'];
+
 function seatUrl(showtimeId: string): string {
   return `https://www.amctheatres.com/showtimes/${showtimeId}/seats`;
 }
@@ -22,7 +28,7 @@ function parseSeat(aria: string, name: string, disabled: boolean): Seat {
 
 export async function scrapeShowtime(showtimeId: string, browser?: Browser): Promise<ShowtimeSnapshot> {
   const ownBrowser = !browser;
-  const b = browser ?? (await chromium.launch({ headless: true }));
+  const b = browser ?? (await chromium.launch({ headless: true, args: CHROMIUM_LAUNCH_ARGS }));
   const context = await b.newContext({
     userAgent: USER_AGENT,
     viewport: { width: 1400, height: 1000 },

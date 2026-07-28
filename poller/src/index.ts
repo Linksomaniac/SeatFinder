@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { chromium } from 'playwright';
 import { getSupabase } from './supabase.js';
-import { scrapeShowtime } from './scrape.js';
+import { scrapeShowtime, CHROMIUM_LAUNCH_ARGS } from './scrape.js';
 import { matchSeats } from './match.js';
 import { sendSeatAlertEmail } from './email.js';
 import { sendSeatAlertSms } from './sms.js';
@@ -28,7 +28,7 @@ async function main() {
 
   console.log(`Checking ${byShowtime.size} unique showtime(s) for ${subs.length} active subscription(s).`);
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: CHROMIUM_LAUNCH_ARGS });
   try {
     for (const [showtimeId, showtimeSubs] of byShowtime) {
       const snapshot = await scrapeShowtime(showtimeId, browser);
