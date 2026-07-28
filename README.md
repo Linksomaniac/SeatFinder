@@ -2,8 +2,8 @@
 
 Watches an AMC showtime's seat map and emails and/or texts you the moment your seat
 criteria is met — any seat, a specific seat (e.g. `F12`), or any seat of a given
-type (e.g. "recliner"). Runs on: Vercel (web app) + Supabase (database) + GitHub
-Actions (the poller, on a cron schedule) + SendGrid (email, free) + Twilio (SMS,
+type (e.g. "recliner"). Runs on: Vercel (web app) + Supabase (database) + Fly.io
+(the poller, polling roughly every minute) + SendGrid (email, free) + Twilio (SMS,
 ~$1/mo number + ~$0.0079/text).
 
 ## How it works
@@ -11,19 +11,22 @@ Actions (the poller, on a cron schedule) + SendGrid (email, free) + Twilio (SMS,
 - `apps/web` — the public signup page. A visitor pastes the AMC seat-picker URL for
   the exact showtime they care about, picks their criteria, enters their email, and
   optionally opts into text alerts with a phone number.
-- `poller` — a script that runs on a schedule (every ~10 minutes via GitHub Actions),
-  loads the live AMC seat map for every showtime someone is watching, and
-  emails/texts anyone whose criteria just became true, per their chosen channel(s).
-  It then stops watching that subscription (one alert per signup — seats move fast,
-  so re-checking is on the user).
+- `poller` — a script that loops roughly every minute (as a container on Fly.io —
+  see [`poller/Dockerfile`](poller/Dockerfile)), loads the live AMC seat map for
+  every showtime someone is watching, and emails/texts anyone whose criteria just
+  became true, per their chosen channel(s). It then stops watching that subscription
+  (one alert per signup — seats move fast, so re-checking is on the user). GitHub
+  Actions can't poll faster than every 5 minutes (a platform-level floor on their
+  scheduler), which is why the poller moved to Fly.io; `.github/workflows/poll.yml`
+  is kept around as a manual-trigger-only fallback.
 - `supabase/schema.sql` — the one Postgres table (`subscriptions`) both the web app
   and the poller read/write.
 
 ## One-time setup
 
-You need four free-to-start accounts. None of this can be done on your behalf — an
-agent can't sign up for services, click through OAuth consent screens, or complete
-carrier registrations for you.
+You need five accounts (some free, Fly.io and Twilio require a card on file). None
+of this can be done on your behalf — an agent can't sign up for services, click
+through OAuth consent screens, or complete carrier/billing verification for you.
 
 ### 1. Supabase (database)
 
@@ -78,27 +81,41 @@ rather than silently dropping the alert).
 (Twilio credentials aren't needed here — the web app only ever sends the email
 confirmation; the poller is what actually sends SMS alerts.)
 
-### 5. GitHub Actions (the poller)
+### 5. Fly.io (the poller, ~1-minute polling)
 
-In the GitHub repo, add these under Settings → Secrets and variables → Actions →
-**Secrets** tab (not Variables) → "New repository secret":
+1. Install `flyctl` and create an account at [fly.io](https://fly.io) (requires a
+   card on file even for the smallest machine, though a tiny always-on
+   `shared-cpu-1x`/512MB machine is typically a few dollars a month or less).
+2. From the **repo root** (not `poller/`), run `fly launch`. It'll detect
+   [`poller/Dockerfile`](poller/Dockerfile) and [`fly.toml`](fly.toml) — let it
+   regenerate/adjust `fly.toml` as needed rather than trusting the checked-in one
+   blindly, since I couldn't test this against real Fly.io infrastructure (no
+   Docker available in my environment). Decline any prompt to set up a Postgres/
+   Redis database or a web/HTTP service — this app is a pure background worker
+   with no port to expose.
+3. Set secrets (these never go in `fly.toml` or get committed):
+   ```bash
+   fly secrets set \
+     SUPABASE_URL=... \
+     SUPABASE_SERVICE_KEY=... \
+     SENDGRID_API_KEY=... \
+     SENDGRID_FROM_EMAIL=... \
+     PUBLIC_BASE_URL=... \
+     TWILIO_ACCOUNT_SID=... \
+     TWILIO_AUTH_TOKEN=... \
+     TWILIO_FROM_NUMBER=...
+   ```
+4. `fly deploy`, then `fly logs` to confirm you see `SeatFinder poller starting`
+   and repeating `poll start` / `poll finished` lines roughly every minute (a run
+   that takes longer than 60s just pushes the next one back rather than
+   overlapping — see [`poller/docker-entrypoint.sh`](poller/docker-entrypoint.sh)).
+   Also check `fly status` to confirm the machine shows as running, not stopped.
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_KEY`
-- `SENDGRID_API_KEY`
-- `SENDGRID_FROM_EMAIL`
-- `PUBLIC_BASE_URL` (same values as step 4)
-- `TWILIO_ACCOUNT_SID`
-- `TWILIO_AUTH_TOKEN`
-- `TWILIO_FROM_NUMBER`
-
-The workflow at [`.github/workflows/poll.yml`](.github/workflows/poll.yml) runs
-every 10 minutes automatically. **This repo should be public** — GitHub Actions
-minutes are unlimited on public repos, and at a 10-minute cadence with a headless
-browser launch each run, a private repo's free 2,000 min/month would be tight.
-
-You can trigger a run manually from the Actions tab (`workflow_dispatch`) to test
-before waiting for the schedule.
+**GitHub Actions fallback:** [`.github/workflows/poll.yml`](.github/workflows/poll.yml)
+is still in the repo, manual-trigger-only (Actions tab → "Run workflow") — useful
+if the Fly Machine is ever down and you want to poll once by hand. It needs the
+same secrets, added under Settings → Secrets and variables → Actions → **Secrets**
+tab (not Variables).
 
 ## Local development
 
@@ -118,9 +135,12 @@ npm run smoke -w poller -- <showtime_id>   # scrape a single showtime, no DB/ema
 AMC's seat picker is a page built for human buyers, not an API for third parties —
 there's no official way to read live per-seat availability (AMC's real Seating API
 is gated behind a restricted, contractual ecommerce tier). The poller works by
-loading the same page a buyer sees and reading the rendered seat map. GitHub
-Actions' shared IP ranges are sometimes fingerprinted/blocked by anti-bot systems;
-if that starts happening (the poller logs `scrape looked blocked/failed` for a
-showtime and skips it that round), the fix is to run the poller somewhere with a
-less-flagged IP — a small VPS, or your own machine on a cron job — instead of
-GitHub Actions.
+loading the same page a buyer sees and reading the rendered seat map, and cloud
+providers' IP ranges (GitHub Actions, Fly.io, any VPS) are sometimes fingerprinted/
+blocked by anti-bot systems. Polling every ~1 minute instead of every 10 also means
+10x the request volume hitting AMC's site, which raises that risk further. If
+blocking starts happening (the poller logs `scrape looked blocked/failed` for a
+showtime and skips it that round), the practical levers are: slow the polling
+interval back down (edit the `sleep 60` in
+[`poller/docker-entrypoint.sh`](poller/docker-entrypoint.sh)), or move the poller
+to an even less-flagged IP (e.g. your own residential connection).

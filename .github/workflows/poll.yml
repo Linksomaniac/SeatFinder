@@ -1,8 +1,11 @@
 name: Poll AMC seats
 
+# Scheduled polling now runs on Fly.io (poller/Dockerfile), which supports
+# ~1-minute cadence — GitHub Actions' scheduler has a hard 5-minute floor.
+# Keeping this workflow around as a manual-only fallback (workflow_dispatch)
+# in case the Fly Machine is ever down. Re-add a `schedule:` trigger below
+# if you decommission Fly and want this to be the primary poller again.
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch: {}
 
 jobs:

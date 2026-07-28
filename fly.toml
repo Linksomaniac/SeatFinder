@@ -1,0 +1,13 @@
+# Starting point only — run `fly launch` from the repo root and let it
+# regenerate/adjust this file interactively rather than trusting it blindly.
+# This is a pure background worker (no HTTP port), so decline any prompt
+# about setting up a web service, health checks, or a database.
+app = "seatfinder-poller"
+primary_region = "iad"
+
+[build]
+  dockerfile = "poller/Dockerfile"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

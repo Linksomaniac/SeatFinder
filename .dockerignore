@@ -1,0 +1,8 @@
+node_modules
+apps/web/.next
+apps/web/node_modules
+poller/node_modules
+.git
+.env
+.env.local
+poller/.env
